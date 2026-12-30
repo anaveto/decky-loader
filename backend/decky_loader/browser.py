@@ -267,6 +267,8 @@ class PluginBrowser:
             try:
                 logger.debug("Uninstalling existing plugin...")
                 await self.uninstall_plugin(name)
+                if self.loader.watcher:
+                    self.loader.watcher.disabled = True
             except:
                 logger.error(f"Plugin {name} could not be uninstalled.")
 
