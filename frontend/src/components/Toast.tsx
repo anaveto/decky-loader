@@ -23,14 +23,17 @@ interface ToastRendererProps extends ToastProps {
   location: ToastLocation;
 }
 
-const popupClasses = {
-  ShortTemplate: 'kg8VJS07NZk-',
-  Content: 'vjeKRorxqWY-',
-  Header: 'UWjdKshdhD8-',
-  Icon: 'q9vQBNOskjU-',
-  Title: 'RZ1644uUH-k-',
-  Body: '_5LTIC-a3DVw-',
-};
+// webpack builds of Steam have the names in the same class module as the others
+const popupClasses: Record<string, string> = window.webpackChunksteamui
+  ? toastClasses
+  : {
+      ShortTemplate: 'kg8VJS07NZk-',
+      Content: 'vjeKRorxqWY-',
+      Header: 'UWjdKshdhD8-',
+      Icon: 'q9vQBNOskjU-',
+      Title: 'RZ1644uUH-k-',
+      Body: '_5LTIC-a3DVw-',
+    };
 
 // These are memoized as they like to randomly rerender
 

@@ -72,6 +72,16 @@ jobs:
         npm i -g pnpm
         pnpm i --frozen-lockfile
 
+    - name: Build @decky/ui with webpack support 🛠️
+      run: |
+        git clone --quiet https://github.com/anaveto/decky-frontend-lib.git "$RUNNER_TEMP/decky-ui"
+        cd "$RUNNER_TEMP/decky-ui"
+        git checkout --quiet 46b35191ecd04ebb864c153d40ad345aefb74ab7
+        pnpm i --frozen-lockfile
+        pnpm run build
+        rm -rf "$GITHUB_WORKSPACE/frontend/node_modules/@decky/ui/dist"
+        cp -r dist "$GITHUB_WORKSPACE/frontend/node_modules/@decky/ui/dist"
+
     - name: Build JS Frontend 🛠️
       working-directory: ./frontend
       run: pnpm run build

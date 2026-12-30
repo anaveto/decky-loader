@@ -43,6 +43,8 @@ class VRDashboardBarHook extends Logger {
   init() {
     this.barButton = findVar((e) => e?.render?.toString()?.includes('VRDashboardBarSmallButtonActive'));
     const barComponent = findVar((e) => e?.type?.toString()?.includes('vrLocation==`dashboard-bar`'));
+    // Not found on webpack builds of Steam
+    if (!barComponent) return;
 
     this.barPatch = afterPatch(barComponent, 'type', (_, ret) => {
       const nodes = findInReactTree(ret, (x) => x?.length > 6);

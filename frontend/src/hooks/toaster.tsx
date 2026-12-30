@@ -29,7 +29,7 @@ class Toaster extends Logger {
 
     // TODO regex?
     const ValveToastRenderer = findVar(
-      (e) => typeof e == 'function' && e?.toString?.()?.includes(`controller:\`notification\`,method:`),
+      (e) => typeof e == 'function' && /controller:[`"]notification[`"],method:/.test(e.toString()),
     );
     // TODO find a way to undo this if possible?
     const patchedRenderer = injectFCTrampoline(ValveToastRenderer);
