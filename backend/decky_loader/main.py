@@ -36,6 +36,7 @@ from .updater import Updater
 from .utilities import Utilities
 from .enums import UserType
 from .wsrouter import WSRouter
+from .instrumentation import Instrumentation
 
 
 basicConfig(
@@ -76,6 +77,7 @@ class PluginManager:
         self.plugin_browser = PluginBrowser(plugin_path, self.plugin_loader.plugins, self.plugin_loader, self.settings) 
         self.utilities = Utilities(self)
         self.updater = Updater(self)
+        self.instrumentation = Instrumentation(self)
         self.last_webhelper_exit: float = 0
         self.webhelper_crash_count: int = 0
         self.inject_fallback: bool = False
@@ -207,6 +209,7 @@ class PluginManager:
             await tab.open_websocket()
             self.js_ctx_tab = tab
             await tab.enable()
+            self.instrumentation.set_tab(tab)
             await self.inject_javascript(tab, True)
             try:
                 async for msg in tab.listen_for_message():
@@ -249,11 +252,6 @@ class PluginManager:
                 await restart_webhelper()
                 await sleep(1) # To give CEF enough time to close down the websocket
                 return # We'll catch the next tab in the main loop
-            if self.webhelper_crash_count < 3:
-                try:
-                    await tab.store_vite_modules()
-                except Exception:
-                    logger.error("Failed to store the modules of the Vite build of Steam\n" + format_exc())
             await tab.evaluate_js(create_inject_script("index.js" if self.webhelper_crash_count < 3 else "fallback.js"), False, False, False)
             if self.webhelper_crash_count > 2:
                 self.reinject = False
