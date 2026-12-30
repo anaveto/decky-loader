@@ -82,6 +82,34 @@ class Tab:
             return None
         raise RuntimeError("Websocket not opened")
 
+    async def _send_devtools_cmds(self, dcs: List[Dict[str, Any]]) -> List[Any]:
+        """
+        Sends all commands without waiting for each reply, and returns the replies in the order of the commands.
+        """
+        ids: List[int] = []
+        for dc in dcs:
+            self.cmd_id += 1
+            dc["id"] = self.cmd_id
+            ids.append(self.cmd_id)
+
+        async def send_all():
+            for dc in dcs:
+                if self.websocket:
+                    await self.websocket.send_json(dc)
+
+        replies: Dict[int, Any] = {}
+        missing = set(ids)
+        # Starts at the first await, when listen_for_message has its queue
+        sender = create_task(send_all())
+        async for msg in self.listen_for_message():
+            if msg.get("id") in missing:
+                missing.remove(msg["id"])
+                replies[msg["id"]] = msg
+                if not missing:
+                    break
+        await sender
+        return [replies[i] for i in ids]
+
     async def evaluate_js(self, js: str, run_async: bool | None = False, manage_socket: bool | None = True, get_result: bool = True):
         try:
             if manage_socket:
@@ -397,6 +425,9 @@ class Tab:
                 }
             })
 
+        if eval is not None and eval["result"].get("result", {}).get("subtype") == "array":
+            return await self.get_webpack_scopes(object_key, eval["result"]["result"]["objectId"])
+
         if eval is not None and "result" in eval["result"]:
             fnObjId = eval["result"]["result"]["objectId"]
             # getProperties to get the internal [[Scopes]] property of V8 objectId
@@ -434,6 +465,41 @@ class Tab:
                             ]
                         }
                     })
+
+    async def get_webpack_scopes(self, object_key: int, array_id: str):
+        # The scope of a webpack module is the closure of the functions made in it
+        functions = await self._send_devtools_cmd({
+            "method": "Runtime.getProperties",
+            "params": {
+                "objectId": array_id,
+                "ownProperties": True
+            }
+        })
+        assert functions is not None
+        props = await self._send_devtools_cmds([{
+            "method": "Runtime.getProperties",
+            "params": {
+                "objectId": f["value"]["objectId"],
+                "ownProperties": True
+            }
+        } for f in functions["result"]["result"] if f["name"].isdigit()])
+        scope_lists = [next(s for s in p["result"]["internalProperties"] if s["name"] == "[[Scopes]]") for p in props]
+        # expose the closures back to the JS side, in the order of the functions
+        await self._send_devtools_cmd({
+            "method": "Runtime.callFunctionOn",
+            "params": {
+                "functionDeclaration": """function(_moduleKey, ..._scopeLists) {
+                    window._deckyModuleResolverInternals.scopes.set(_moduleKey, _scopeLists.map(
+                        (list) => Array.from(list).find((scope) => scope.description.startsWith("Closure"))?.object
+                    ));
+                }""",
+                "objectId": array_id,
+                "arguments": [
+                    { "value": object_key },
+                    *({ "objectId": s["value"]["objectId"] } for s in scope_lists)
+                ]
+            }
+        })
 
     def __repr__(self):
         return self.title
